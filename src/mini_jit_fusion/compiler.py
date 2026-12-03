@@ -45,8 +45,6 @@ def triton_cdiv(x: int, y: int) -> int:
     return (x + y - 1) // y
 
 def _emit(graph_module: torch.fx.GraphModule):
-    import triton
-    import triton.language as tl
     placeholders, lines, values = [], [], {}
     for node in graph_module.graph.nodes:
         if node.op == "placeholder":
@@ -88,7 +86,9 @@ def _emit(graph_module: torch.fx.GraphModule):
               "    idx = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n"
               "    mask = idx < N\n" + "\n".join(loads) + "\n"
               + "\n".join(lines) + "\n" + f"    tl.store(Y + idx, {output}, mask)\n")
-    namespace = {}
+    import triton  # noqa: F401
+    import triton.language as tl  # noqa: F401
+    namespace = {"triton": triton, "tl": tl}
     exec(source, namespace)
     return namespace["fused_kernel"], len(placeholders), output
 
