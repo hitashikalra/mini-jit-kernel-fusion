@@ -60,3 +60,19 @@ Full measurements and methodology:
 
 Environment: Python 3.13.16, PyTorch 2.14.1+cu130, CUDA 13.0, Triton 3.8.0,
 NVIDIA Tesla T4. Results are specific to this environment and the tested shapes.
+
+## Comparing with torch.compile
+
+The comparison harness measures three implementations on identical inputs:
+eager PyTorch, `torch.compile` (default Inductor backend), and this project's
+FX-to-Triton kernel. Compilation/warmup occurs before timed samples, and both
+compiled outputs are checked against eager PyTorch.
+
+Run on a CUDA GPU:
+
+```bash
+python benchmarks/bench_torch_compile.py --warmup 30 --repeats 100
+```
+
+This is a separate benchmark from the eager-vs-custom-kernel results above.
+Do not combine the two result sets. Record the exact GPU and software versions.
