@@ -40,3 +40,23 @@ separately if collected with a profiler. No speedup or memory-traffic claim is
 made until benchmarks are run and results are saved.
 
 Initial compiler scaffold. See docs/ROADMAP.md for the implementation plan.
+
+## Initial Colab T4 results
+
+An initial validation run completed on an NVIDIA Tesla T4 using float32 inputs,
+three element counts (262,144; 1,048,576; 4,194,304), and eight transformer-style
+pointwise fragments. Across 24 workload/shape combinations, the median speedup
+against eager PyTorch was **1.66x**, with the fused kernel faster in 21/24 cases.
+
+The median **estimated logical tensor-traffic reduction** was 62.5%. This is a
+read/write accounting model for eliminated intermediate tensors, not a
+hardware-profiler measurement of DRAM traffic. The workloads are pointwise
+fragments, not complete transformer blocks. Three of eight smallest-shape
+cases were slower with fusion.
+
+Full measurements and methodology:
+- [Raw 24-row CSV](benchmark-results/colab-results-v2.csv)
+- [Benchmark report](benchmark-results/colab_t4_report.md)
+
+Environment: Python 3.13.16, PyTorch 2.14.1+cu130, CUDA 13.0, Triton 3.8.0,
+NVIDIA Tesla T4. Results are specific to this environment and the tested shapes.
