@@ -86,11 +86,25 @@ def _emit(graph_module: torch.fx.GraphModule):
               "    idx = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n"
               "    mask = idx < N\n" + "\n".join(loads) + "\n"
               + "\n".join(lines) + "\n" + f"    tl.store(Y + idx, {output}, mask)\n")
+    # Triton inspects the Python source file when wrapping @triton.jit.
+    # exec()/notebook-generated functions have no retrievable source file, so
+    # materialize the generated module on disk and import it normally.
+    import importlib.util
+    import tempfile
+    import uuid
     import triton  # noqa: F401
     import triton.language as tl  # noqa: F401
-    namespace = {"triton": triton, "tl": tl}
-    exec(source, namespace)
-    return namespace["fused_kernel"], len(placeholders), output
+    module_name = f"_mini_jit_fused_{uuid.uuid4().hex}"
+    temp_dir = tempfile.mkdtemp(prefix="mini_jit_fusion_")
+    module_path = __import__("os").path.join(temp_dir, module_name + ".py")
+    with open(module_path, "w", encoding="utf-8") as generated:
+        generated.write(source)
+    spec = importlib.util.spec_from_file_location(module_name, module_path)
+    if spec is None or spec.loader is None:
+        raise FusionError("could not load generated Triton module")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.fused_kernel, len(placeholders), output
 
 def compile_fx(module: torch.nn.Module) -> CompiledFusion:
     """Trace and compile a supported pointwise module; requires Triton."""
