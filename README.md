@@ -98,3 +98,21 @@ before treating the measured ratios as definitive.
 
 - [Raw three-way CSV](benchmark-results/torch-compile-comparison.csv)
 - [Three-way benchmark report](benchmark-results/torch_compile_report.md)
+
+## CUDA Graph replay benchmark
+
+To reduce Python launch overhead in the three-way comparison, use the CUDA
+Graph replay harness. Each captured graph contains repeated calls to one
+implementation; replay timing is normalized by the number of calls captured.
+The script reports median, P10, and P90 per-call latency over randomized
+implementation order.
+
+```bash
+python benchmarks/bench_cuda_graphs.py --warmup 30 --graph-calls 100 --rounds 30
+```
+
+This measures steady-state graph replay, not ordinary eager launch latency.
+CUDA Graph capture can change allocator and execution behavior, so report these
+results separately from `bench_torch_compile.py`. Graph capture and compilation
+are excluded from the timed replay interval. Check correctness before capture;
+the script does this for each workload and size.
