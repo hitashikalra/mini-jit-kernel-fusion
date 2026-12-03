@@ -67,7 +67,7 @@ def _emit(graph_module: torch.fx.GraphModule):
                 elif op == "sigmoid":
                     expr = f"1.0 / (1.0 + tl.exp(-{x}))"
                 else:
-                    expr = f"0.5 * {x} * (1.0 + tl.extra.cuda.libdevice.tanh(0.7978845608 * ({x} + 0.044715 * {x} * {x} * {x})))"
+                    expr = f"0.5 * {x} * (1.0 + tl.extra.cuda.libdevice.erf({x} * 0.7071067811865476))"
                 lines.append(f"    {name} = {expr}")
             else:
                 raise FusionError(f"unsupported FX function: {target}")
