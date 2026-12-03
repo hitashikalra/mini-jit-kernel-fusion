@@ -76,3 +76,25 @@ python benchmarks/bench_torch_compile.py --warmup 30 --repeats 100
 
 This is a separate benchmark from the eager-vs-custom-kernel results above.
 Do not combine the two result sets. Record the exact GPU and software versions.
+
+## Three-way comparison: eager vs torch.compile vs custom Triton
+
+An initial Colab Tesla T4 run compared eager PyTorch, PyTorch Inductor
+(`torch.compile`), and the project's FX-to-Triton compiler on the same eight
+pointwise fragments at three float32 sizes (24 paired workload/shape rows).
+
+Using the median of per-row latency ratios:
+- Custom Triton vs `torch.compile`: **1.585x**.
+- Custom Triton vs eager PyTorch: **1.547x**.
+- `torch.compile` vs eager PyTorch: **1.004x**.
+- Custom Triton was faster than `torch.compile` in **24/24** rows and faster
+  than eager PyTorch in **21/24** rows.
+
+These are preliminary, single-session T4 results, not cross-device claims.
+The workloads are transformer-style pointwise fragments, not complete
+transformer blocks. Timing uses CUDA events around individual calls; further
+repeated runs and lower-overhead timing (e.g. CUDA Graph replay) are needed
+before treating the measured ratios as definitive.
+
+- [Raw three-way CSV](benchmark-results/torch-compile-comparison.csv)
+- [Three-way benchmark report](benchmark-results/torch_compile_report.md)
