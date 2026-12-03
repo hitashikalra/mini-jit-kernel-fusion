@@ -94,12 +94,29 @@ def main():
             torch.testing.assert_close(actual, expected, rtol=2e-4, atol=2e-4)
             eager_ms, fused_ms = timed_pair(eager_fn, fused_fn, args.warmup, args.repeats)
             graph = torch.fx.symbolic_trace(module)
-            pointwise_ops = sum(n.op == "call_function" for n in graph.graph.nodes)
+            pointwise_nodes = [n for n in graph.graph.nodes if n.op == "call_function"]
+            pointwise_ops = len(pointwise_nodes)
             bytes_per_tensor = x.numel() * x.element_size()
-            # Logical estimate: eager materializes each pointwise node; fused reads
-            # the two inputs once and writes the output once. Not a DRAM counter.
-            eager_bytes = pointwise_ops * 3 * bytes_per_tensor
-            fused_bytes = 3 * bytes_per_tensor
+
+            def tensor_node_uses(value):
+                if isinstance(value, torch.fx.Node):
+                    return 1
+                if isinstance(value, (tuple, list)):
+                    return sum(tensor_node_uses(v) for v in value)
+                if isinstance(value, dict):
+                    return sum(tensor_node_uses(v) for v in value.values())
+                return 0
+
+            # Logical eager traffic: count tensor operands read by each FX op
+            # plus one materialized tensor write per op. Scalar constants do not
+            # count as tensor traffic. This remains an estimate, not a DRAM counter.
+            eager_tensor_reads = sum(
+                tensor_node_uses(n.args) + tensor_node_uses(n.kwargs)
+                for n in pointwise_nodes
+            )
+            eager_bytes = (eager_tensor_reads + pointwise_ops) * bytes_per_tensor
+            # Fused kernel reads each graph input once and writes the final output.
+            fused_bytes = (len([n for n in graph.graph.nodes if n.op == "placeholder"]) + 1) * bytes_per_tensor
             rows.append({
                 "case": name, "elements": size, "dtype": "float32",
                 "pointwise_ops": pointwise_ops, "eager_ms": eager_ms,
