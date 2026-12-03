@@ -55,8 +55,8 @@ def _emit(graph_module: torch.fx.GraphModule):
             args = [values.get(a) if isinstance(a, torch.fx.Node) else a for a in node.args]
             name, target = f"v{len(values)}", node.target
             if target in _BINARY:
-                if len(args) != 2 or not all(isinstance(a, str) for a in args):
-                    raise FusionError("binary operators must take two tensor values")
+                if len(args) != 2 or not all(isinstance(a, (str, int, float)) for a in args):
+                    raise FusionError("binary operators require tensor values or scalar constants")
                 lines.append(f"    {name} = {args[0]} {_BINARY[target]} {args[1]}")
             elif target in _UNARY:
                 if len(args) != 1 or not isinstance(args[0], str):
